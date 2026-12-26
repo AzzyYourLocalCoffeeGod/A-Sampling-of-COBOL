@@ -1,0 +1,34 @@
+If you liked mapping before; you're going to love it now!
+Part Five and Six are also about mapping stuff; instead of
+counting distance its grip mapping! 
+
+In my example "#" marks what should be a corner and "." is an empty space; so you skip em. 
+
+My particular example does something funny too where I start by mapping 
+from the top left possible corner and try and find the other three from 
+the data set. 
+
+The professional sounding version:
+The program is intended to load a grid of characters,
+then it proceeds to count out and map squares in the grid space
+where corners have been determined. Each cell of the input data 
+is checked and treated as if it is a top left most corner and expands 
+outward testing all possible squares within the grid. 
+
+Part six is much of the same; but you might notice a difference!
+
+PERFORM VARYING WS-R FROM 1 BY 1 UNTIL WS-R > WS-ROWS
+        PERFORM VARYING WS-C FROM 1 BY 1 UNTIL WS-C > WS-COLS
+            IF WS-CELL(WS-R, WS-C) = "#"
+                PERFORM TRY-VECTORS
+            END-IF
+        END-PERFORM
+    END-PERFORM
+
+    DISPLAY "SQUARES (ANY ROTATION): " WS-TOTAL
+
+    You guessed it; part six dosn't just check one oirentation of squares; it checks if the conditions of a square are met upright or
+    if a square's four corners are present reading the data horizontally as well as vertically. 
+
+    The more fancy way of explaining would be as follows; 
+    Counts grid squares with four marked corners, including rotated squares. For each marked cell, it tests integer side offsets and their 90-degree perpendiculars, checking that the other three corners are within the grid and marked.
