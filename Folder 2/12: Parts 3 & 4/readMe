@@ -1,0 +1,44 @@
+Welcome to parts three and four of the COBOL sampling; 
+Part three is also a data map but this one uses 6 data points;
+"r", "o", "y", "g", "b" and "v" and 6 positions/states [0, 1, 2, 3, 4, 5];
+
+Similar to the first part; in the top of the file; you have to call
+the source of data you input into the COBOL to get your information!
+
+How this file works (part 3 first);
+
+You are at an initial position;
+Every line of your input data is scanned looking for your new destination;
+Then from where you are, it calculates the distance to where you're going,
+and updates your new position accordingly. 
+
+So like if you start on an o-block(yes this is a reference and a joke);
+And you have to go the farthest "v" block all the way at the other end of town
+but you have to run errands on the way; it counts how long it takes you to get
+from o-block to v-block at the other end of town and calculates how long your route was. 
+
+A more formal explanatation:
+Each arrow is one step clockwise. It starts at r and processes the symbols in the input’s order, 
+adding the forward distance to each next one. Repeating the current 
+symbol counts as a full six-step lap. 
+
+It maps the letters r, o, y, g, b, and v to positions 0 through 5. 
+Starting at position 0, it scans each input line. 
+For every recognized letter, it calculates the forward steps needed 
+to reach that position, adds the steps to a running total, and updates the current position. 
+If the next letter represents the current position, it counts that as a full loop of six steps. 
+Other characters are ignored.
+
+The position is kept between lines, so each line continues from where the previous one left off.
+
+It calculates the forward distance between each consecutive position, 
+treating a repeat position as one full circuit, and sums the distances.
+
+Part 4 is a little more fun;
+
+Part 4 has a fixed starting point
+BUT, it doesn't have to follow a fixed route to its destination,
+So, starting at r, if any r's remain, it uses those first 
+(6 steps per repeat). 
+Once they’re gone, it moves to v if available, uses up the remaining v's,
+then continues with b, g, and so on until all the letters are used. 
