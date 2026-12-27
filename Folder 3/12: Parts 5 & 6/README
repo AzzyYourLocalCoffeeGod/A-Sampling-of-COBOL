@@ -31,4 +31,7 @@ PERFORM VARYING WS-R FROM 1 BY 1 UNTIL WS-R > WS-ROWS
     if a square's four corners are present reading the data horizontally as well as vertically. 
 
     The more fancy way of explaining would be as follows; 
-    Counts grid squares with four marked corners, including rotated squares. For each marked cell, it tests integer side offsets and their 90-degree perpendiculars, checking that the other three corners are within the grid and marked.
+    Counts grid squares with four marked corners, 
+    including rotated squares. For each marked cell, 
+    it tests integer side offsets and their 90-degree perpendiculars, 
+    checking that the other three corners are within the grid and marked.
