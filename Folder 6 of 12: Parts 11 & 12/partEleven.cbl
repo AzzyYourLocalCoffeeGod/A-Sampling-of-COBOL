@@ -1,0 +1,228 @@
+>>SOURCE FORMAT FREE
+IDENTIFICATION DIVISION.
+PROGRAM-ID. PART-ELEVEN-CBL.
+
+ENVIRONMENT DIVISION.
+INPUT-OUTPUT SECTION.
+FILE-CONTROL.
+    SELECT MAN-FILE ASSIGN TO "input6.txt"
+        ORGANIZATION IS LINE SEQUENTIAL.
+
+DATA DIVISION.
+FILE SECTION.
+FD MAN-FILE.
+01 MAN-LINE           PIC X(400).
+
+WORKING-STORAGE SECTION.
+01 WS-EOF             PIC X VALUE "N".
+01 WS-LIGHTS.
+   05 LIGHT OCCURS 1000001 TIMES.
+      10 L-PRESENT    PIC X VALUE "N".
+      10 L-DEG        PIC 9 VALUE 0.
+      10 L-NB         PIC 9(7) OCCURS 4 TIMES.
+01 WS-DISTS.
+   05 D-WORK          PIC 9(5) OCCURS 1000001 TIMES.
+   05 D-A             PIC 9(5) OCCURS 1000001 TIMES.
+   05 D-B             PIC 9(5) OCCURS 1000001 TIMES.
+01 WS-QUEUE.
+   05 Q-ID            PIC 9(7) OCCURS 1000001 TIMES.
+
+01 WS-POS             PIC 9(4).
+01 WS-CHAR            PIC X.
+01 WS-DIGIT           PIC 9.
+01 WS-NUM             PIC 9(9).
+01 WS-HAVE-NUM        PIC X.
+01 WS-HAVE-SRC        PIC X.
+01 WS-SRC             PIC 9(9).
+01 WS-ERR             PIC X VALUE "N".
+
+01 WS-EA              PIC 9(7).
+01 WS-EB              PIC 9(7).
+01 WS-K               PIC 9.
+01 WS-DUP             PIC X.
+
+01 WS-N-LIGHTS        PIC 9(7) VALUE 0.
+01 WS-SIDE            PIC 9(5).
+01 WS-ID              PIC 9(7).
+01 WS-IDX             PIC 9(7).
+01 WS-CORNER-A        PIC 9(7).
+01 WS-CORNER-B        PIC 9(7).
+01 WS-CORNERS         PIC 9(3) VALUE 0.
+01 WS-FOUND-A         PIC X VALUE "N".
+01 WS-FOUND-B         PIC X VALUE "N".
+01 WS-SRC-ID          PIC 9(7).
+01 WS-HEAD            PIC 9(7).
+01 WS-TAIL            PIC 9(7).
+01 WS-CUR             PIC 9(7).
+01 WS-NB              PIC 9(7).
+01 WS-DNEXT           PIC 9(5).
+01 WS-TARGET          PIC 9(5).
+01 WS-MIDS            PIC 9(5) VALUE 0.
+01 WS-MID-ID          PIC 9(7).
+
+PROCEDURE DIVISION.
+MAIN-PARA.
+    OPEN INPUT MAN-FILE
+    PERFORM UNTIL WS-EOF = "Y"
+        READ MAN-FILE
+            AT END MOVE "Y" TO WS-EOF
+            NOT AT END PERFORM SCAN-LINE
+        END-READ
+    END-PERFORM
+    CLOSE MAN-FILE
+    IF WS-ERR = "Y"
+        DISPLAY "ERROR: an ID above 1000000 or a light with over 4 wires"
+        STOP RUN
+    END-IF
+
+    PERFORM VARYING WS-ID FROM 0 BY 1 UNTIL WS-ID > 1000000
+        COMPUTE WS-IDX = WS-ID + 1
+        IF L-PRESENT(WS-IDX) = "Y"
+            ADD 1 TO WS-N-LIGHTS
+            IF L-DEG(WS-IDX) = 2
+                ADD 1 TO WS-CORNERS
+                IF WS-FOUND-A = "N"
+                    MOVE WS-ID TO WS-CORNER-A
+                    MOVE "Y" TO WS-FOUND-A
+                END-IF
+            END-IF
+        END-IF
+    END-PERFORM
+    COMPUTE WS-SIDE = FUNCTION INTEGER(FUNCTION SQRT(WS-N-LIGHTS) + 0.5)
+    DISPLAY WS-N-LIGHTS " lights, " WS-CORNERS " corners, side " WS-SIDE
+    IF WS-SIDE * WS-SIDE NOT = WS-N-LIGHTS OR WS-CORNERS NOT = 4
+        DISPLAY "ERROR: not a clean square grid"
+        STOP RUN
+    END-IF
+    COMPUTE WS-TARGET = WS-SIDE - 1
+
+    MOVE WS-CORNER-A TO WS-SRC-ID
+    PERFORM BFS
+    PERFORM VARYING WS-IDX FROM 1 BY 1 UNTIL WS-IDX > 1000001
+        MOVE D-WORK(WS-IDX) TO D-A(WS-IDX)
+    END-PERFORM
+
+    PERFORM VARYING WS-ID FROM 0 BY 1
+            UNTIL WS-ID > 1000000 OR WS-FOUND-B = "Y"
+        COMPUTE WS-IDX = WS-ID + 1
+        IF L-PRESENT(WS-IDX) = "Y" AND L-DEG(WS-IDX) = 2
+           AND D-A(WS-IDX) = WS-TARGET
+            MOVE WS-ID TO WS-CORNER-B
+            MOVE "Y" TO WS-FOUND-B
+        END-IF
+    END-PERFORM
+
+    MOVE WS-CORNER-B TO WS-SRC-ID
+    PERFORM BFS
+    PERFORM VARYING WS-IDX FROM 1 BY 1 UNTIL WS-IDX > 1000001
+        MOVE D-WORK(WS-IDX) TO D-B(WS-IDX)
+    END-PERFORM
+
+    PERFORM VARYING WS-ID FROM 0 BY 1 UNTIL WS-ID > 1000000
+        COMPUTE WS-IDX = WS-ID + 1
+        IF L-PRESENT(WS-IDX) = "Y"
+           AND D-A(WS-IDX) = WS-TARGET AND D-B(WS-IDX) = WS-TARGET
+            ADD 1 TO WS-MIDS
+            MOVE WS-ID TO WS-MID-ID
+        END-IF
+    END-PERFORM
+    IF WS-MIDS NOT = 1
+        DISPLAY "ERROR: expected exactly one middle, found " WS-MIDS
+    ELSE
+        DISPLAY "MIDDLE LIGHT: " WS-MID-ID
+    END-IF
+    STOP RUN.
+
+SCAN-LINE.
+    MOVE 0 TO WS-NUM
+    MOVE "N" TO WS-HAVE-NUM
+    MOVE "N" TO WS-HAVE-SRC
+    PERFORM VARYING WS-POS FROM 1 BY 1 UNTIL WS-POS > 400
+        MOVE MAN-LINE(WS-POS:1) TO WS-CHAR
+        EVALUATE TRUE
+            WHEN WS-CHAR >= "0" AND WS-CHAR <= "9"
+                MOVE WS-CHAR TO WS-DIGIT
+                IF WS-NUM < 100000000
+                    COMPUTE WS-NUM = WS-NUM * 10 + WS-DIGIT
+                END-IF
+                MOVE "Y" TO WS-HAVE-NUM
+            WHEN WS-CHAR = "-"
+                MOVE WS-NUM TO WS-SRC
+                MOVE "Y" TO WS-HAVE-SRC
+                MOVE 0 TO WS-NUM
+                MOVE "N" TO WS-HAVE-NUM
+            WHEN OTHER
+                PERFORM FLUSH-NUM
+        END-EVALUATE
+    END-PERFORM.
+
+FLUSH-NUM.
+    IF WS-HAVE-NUM = "Y" AND WS-HAVE-SRC = "Y"
+        IF WS-SRC > 1000000 OR WS-NUM > 1000000
+            MOVE "Y" TO WS-ERR
+        ELSE
+            MOVE WS-SRC TO WS-EA
+            MOVE WS-NUM TO WS-EB
+            PERFORM ADD-EDGE
+        END-IF
+    END-IF
+    MOVE 0 TO WS-NUM
+    MOVE "N" TO WS-HAVE-NUM.
+
+ADD-EDGE.
+    COMPUTE WS-IDX = WS-EA + 1
+    MOVE "Y" TO L-PRESENT(WS-IDX)
+    MOVE "N" TO WS-DUP
+    PERFORM VARYING WS-K FROM 1 BY 1 UNTIL WS-K > L-DEG(WS-IDX)
+        IF L-NB(WS-IDX, WS-K) = WS-EB
+            MOVE "Y" TO WS-DUP
+        END-IF
+    END-PERFORM
+    IF WS-DUP = "N"
+        IF L-DEG(WS-IDX) >= 4
+            MOVE "Y" TO WS-ERR
+        ELSE
+            ADD 1 TO L-DEG(WS-IDX)
+            MOVE WS-EB TO L-NB(WS-IDX, L-DEG(WS-IDX))
+        END-IF
+    END-IF
+    COMPUTE WS-IDX = WS-EB + 1
+    MOVE "Y" TO L-PRESENT(WS-IDX)
+    MOVE "N" TO WS-DUP
+    PERFORM VARYING WS-K FROM 1 BY 1 UNTIL WS-K > L-DEG(WS-IDX)
+        IF L-NB(WS-IDX, WS-K) = WS-EA
+            MOVE "Y" TO WS-DUP
+        END-IF
+    END-PERFORM
+    IF WS-DUP = "N"
+        IF L-DEG(WS-IDX) >= 4
+            MOVE "Y" TO WS-ERR
+        ELSE
+            ADD 1 TO L-DEG(WS-IDX)
+            MOVE WS-EA TO L-NB(WS-IDX, L-DEG(WS-IDX))
+        END-IF
+    END-IF.
+
+BFS.
+    PERFORM VARYING WS-IDX FROM 1 BY 1 UNTIL WS-IDX > 1000001
+        MOVE 99999 TO D-WORK(WS-IDX)
+    END-PERFORM
+    MOVE 1 TO WS-HEAD
+    MOVE 1 TO WS-TAIL
+    MOVE WS-SRC-ID TO Q-ID(1)
+    COMPUTE WS-IDX = WS-SRC-ID + 1
+    MOVE 0 TO D-WORK(WS-IDX)
+    PERFORM UNTIL WS-HEAD > WS-TAIL
+        MOVE Q-ID(WS-HEAD) TO WS-CUR
+        ADD 1 TO WS-HEAD
+        COMPUTE WS-IDX = WS-CUR + 1
+        COMPUTE WS-DNEXT = D-WORK(WS-IDX) + 1
+        PERFORM VARYING WS-K FROM 1 BY 1 UNTIL WS-K > L-DEG(WS-IDX)
+            MOVE L-NB(WS-IDX, WS-K) TO WS-NB
+            IF D-WORK(WS-NB + 1) = 99999
+                MOVE WS-DNEXT TO D-WORK(WS-NB + 1)
+                ADD 1 TO WS-TAIL
+                MOVE WS-NB TO Q-ID(WS-TAIL)
+            END-IF
+        END-PERFORM
+    END-PERFORM.
