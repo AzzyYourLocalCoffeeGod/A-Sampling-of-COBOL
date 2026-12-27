@@ -58,14 +58,14 @@
   structure and reads the corresponding seed characters without expanding
   the full sequence.
 
-### Day 9 — Tile constraints
+### Part 9 — Tile constraints
 
 - **Part 1:** Repeatedly narrows each board cell to compatible pipe-shaped
   tiles and sums the uniquely determined tile weights.
 - **Part 2:** Uses propagation plus backtracking with trail storage to find
   a complete, single-circuit tile assignment.
 
-### Day 10 — Robot-to-shelter assignment
+### Part 10 — Robot-to-shelter assignment
 
 - **Part 1:** For each grid region, computes robot-to-shelter distances with
   breadth-first search and uses dynamic programming to find a minimum-cost
@@ -73,14 +73,14 @@
 - **Part 2:** Uses a search-based, simultaneous-movement solver to find safe
   robot positions and minimum shelter-movement cost.
 
-### Day 11 — Instruction ranges
+### Part 11 — Instruction ranges
 
 - **Part 1:** Parses conditional add/subtract instructions and processes them
   from a starting location ID.
 - **Part 2:** Processes instructions backward while maintaining ranges of
   possible starting IDs, merges adjacent ranges, and counts the valid IDs.
 
-### Day 12 — Recursive room networks
+### Part 12 — Recursive room networks
 **part 12 has two versions of what is supposed to be the same file, 
 it took me 2 different files to end up doing what I needed; each of the two parts of 12
 are effectivley half of one whole solution (even though one of them is the outright solution)**
