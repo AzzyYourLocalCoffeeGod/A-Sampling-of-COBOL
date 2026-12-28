@@ -1,0 +1,253 @@
+>>SOURCE FORMAT FREE
+IDENTIFICATION DIVISION.
+PROGRAM-ID. PART-SEVENTEEN-CBL.
+
+ENVIRONMENT DIVISION.
+INPUT-OUTPUT SECTION.
+FILE-CONTROL.
+    SELECT BOARD-FILE ASSIGN TO "input9.txt"
+        ORGANIZATION IS LINE SEQUENTIAL.
+
+DATA DIVISION.
+FILE SECTION.
+FD BOARD-FILE.
+01 BOARD-LINE PIC X(200).
+
+WORKING-STORAGE SECTION.
+01 WS-EOF PIC X VALUE "N".
+01 WS-HEIGHT PIC 9(4) VALUE 0.
+01 WS-WIDTH PIC 9(4) VALUE 0.
+01 WS-LINE-LENGTH PIC 9(4).
+01 WS-GRID.
+   05 WS-ROW OCCURS 200 TIMES PIC X(200).
+01 WS-DOMAINS.
+   05 WS-R-DOMAIN OCCURS 200 TIMES.
+      10 WS-C-DOMAIN OCCURS 200 TIMES.
+         15 WS-OPTION OCCURS 6 TIMES PIC X.
+01 WS-SHAPES.
+   05 WS-SHAPE OCCURS 6 TIMES PIC X.
+01 WS-CONNECTIONS.
+   05 WS-SIDES OCCURS 6 TIMES PIC X(4).
+01 WS-BASE-TIMES.
+   05 WS-BASE-TIME OCCURS 6 TIMES PIC 9(2).
+01 WS-I PIC 9(4).
+01 WS-R PIC 9(4).
+01 WS-C PIC 9(4).
+01 WS-S PIC 9.
+01 WS-D PIC 9.
+01 WS-N PIC 9.
+01 WS-NR PIC S9(4).
+01 WS-NC PIC S9(4).
+01 WS-OPPOSITE PIC 9.
+01 WS-CUR-CONNECTION PIC X.
+01 WS-SUPPORTED PIC X.
+01 WS-KEEP PIC X.
+01 WS-CHANGED PIC X.
+01 WS-OPTION-COUNT PIC 9.
+01 WS-FACTOR PIC 9(8).
+01 WS-TOTAL PIC 9(18) VALUE 0.
+01 WS-TILE-TIME PIC 9(18).
+01 WS-DISPLAY-TOTAL PIC Z(17)9.
+
+PROCEDURE DIVISION.
+MAIN-PARA.
+    MOVE "|" TO WS-SHAPE(1)
+    MOVE "-" TO WS-SHAPE(2)
+    MOVE "F" TO WS-SHAPE(3)
+    MOVE "7" TO WS-SHAPE(4)
+    MOVE "L" TO WS-SHAPE(5)
+    MOVE "J" TO WS-SHAPE(6)
+
+    MOVE "1010" TO WS-SIDES(1)
+    MOVE "0101" TO WS-SIDES(2)
+    MOVE "0110" TO WS-SIDES(3)
+    MOVE "0011" TO WS-SIDES(4)
+    MOVE "1100" TO WS-SIDES(5)
+    MOVE "1001" TO WS-SIDES(6)
+
+    MOVE 2 TO WS-BASE-TIME(1)
+    MOVE 3 TO WS-BASE-TIME(2)
+    MOVE 5 TO WS-BASE-TIME(3)
+    MOVE 7 TO WS-BASE-TIME(4)
+    MOVE 11 TO WS-BASE-TIME(5)
+    MOVE 13 TO WS-BASE-TIME(6)
+
+    OPEN INPUT BOARD-FILE
+    PERFORM UNTIL WS-EOF = "Y"
+        READ BOARD-FILE
+            AT END MOVE "Y" TO WS-EOF
+            NOT AT END PERFORM LOAD-ROW
+        END-READ
+    END-PERFORM
+    CLOSE BOARD-FILE
+
+    IF WS-HEIGHT = 0 OR WS-WIDTH = 0
+        DISPLAY "ERROR: input9.txt is empty"
+        STOP RUN RETURNING 1
+    END-IF
+
+    PERFORM VARYING WS-R FROM 1 BY 1 UNTIL WS-R > WS-HEIGHT
+        PERFORM VARYING WS-C FROM 1 BY 1 UNTIL WS-C > WS-WIDTH
+            PERFORM INITIALIZE-CELL
+        END-PERFORM
+    END-PERFORM
+
+    MOVE "Y" TO WS-CHANGED
+    PERFORM UNTIL WS-CHANGED = "N"
+        MOVE "N" TO WS-CHANGED
+        PERFORM VARYING WS-R FROM 1 BY 1 UNTIL WS-R > WS-HEIGHT
+            PERFORM VARYING WS-C FROM 1 BY 1 UNTIL WS-C > WS-WIDTH
+                IF WS-ROW(WS-R)(WS-C:1) NOT = "#"
+                    PERFORM PRUNE-CELL
+                END-IF
+            END-PERFORM
+        END-PERFORM
+    END-PERFORM
+
+    PERFORM VARYING WS-R FROM 1 BY 1 UNTIL WS-R > WS-HEIGHT
+        PERFORM VARYING WS-C FROM 1 BY 1 UNTIL WS-C > WS-WIDTH
+            IF WS-ROW(WS-R)(WS-C:1) NOT = "#"
+                MOVE 0 TO WS-OPTION-COUNT
+                MOVE 0 TO WS-S
+                PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 6
+                    IF WS-OPTION(WS-R, WS-C, WS-I) = "Y"
+                        ADD 1 TO WS-OPTION-COUNT
+                        MOVE WS-I TO WS-S
+                    END-IF
+                END-PERFORM
+                IF WS-OPTION-COUNT = 0
+                    DISPLAY "ERROR: inconsistent tile at row " WS-R
+                            ", column " WS-C
+                    STOP RUN RETURNING 1
+                END-IF
+                IF WS-OPTION-COUNT = 1
+                    COMPUTE WS-FACTOR = WS-R
+                        + 1000 * (WS-C - 1)
+                    COMPUTE WS-TILE-TIME =
+                        WS-BASE-TIME(WS-S) * WS-FACTOR
+                    ADD WS-TILE-TIME TO WS-TOTAL
+                END-IF
+            END-IF
+        END-PERFORM
+    END-PERFORM
+
+    MOVE WS-TOTAL TO WS-DISPLAY-TOTAL
+    DISPLAY "PRINT TIME: " FUNCTION TRIM(WS-DISPLAY-TOTAL)
+            " microseconds"
+    STOP RUN.
+
+LOAD-ROW.
+    COMPUTE WS-LINE-LENGTH =
+        FUNCTION LENGTH(FUNCTION TRIM(BOARD-LINE TRAILING))
+    IF WS-LINE-LENGTH = 0
+        DISPLAY "ERROR: input9.txt contains an empty row"
+        STOP RUN RETURNING 1
+    END-IF
+    IF WS-HEIGHT = 200 OR WS-LINE-LENGTH > 200
+        DISPLAY "ERROR: board exceeds 200 rows or columns"
+        STOP RUN RETURNING 1
+    END-IF
+    IF WS-HEIGHT = 0
+        MOVE WS-LINE-LENGTH TO WS-WIDTH
+    ELSE
+        IF WS-LINE-LENGTH NOT = WS-WIDTH
+            DISPLAY "ERROR: input9.txt rows have different widths"
+            STOP RUN RETURNING 1
+        END-IF
+    END-IF
+    ADD 1 TO WS-HEIGHT
+    MOVE BOARD-LINE TO WS-ROW(WS-HEIGHT).
+
+INITIALIZE-CELL.
+    PERFORM VARYING WS-S FROM 1 BY 1 UNTIL WS-S > 6
+        MOVE "N" TO WS-OPTION(WS-R, WS-C, WS-S)
+    END-PERFORM
+    EVALUATE WS-ROW(WS-R)(WS-C:1)
+        WHEN "#"
+            CONTINUE
+        WHEN "."
+            PERFORM VARYING WS-S FROM 1 BY 1 UNTIL WS-S > 6
+                MOVE "Y" TO WS-OPTION(WS-R, WS-C, WS-S)
+            END-PERFORM
+        WHEN OTHER
+            PERFORM VARYING WS-S FROM 1 BY 1 UNTIL WS-S > 6
+                IF WS-ROW(WS-R)(WS-C:1) = WS-SHAPE(WS-S)
+                    MOVE "Y" TO WS-OPTION(WS-R, WS-C, WS-S)
+                END-IF
+            END-PERFORM
+            MOVE 0 TO WS-OPTION-COUNT
+            PERFORM VARYING WS-S FROM 1 BY 1 UNTIL WS-S > 6
+                IF WS-OPTION(WS-R, WS-C, WS-S) = "Y"
+                    ADD 1 TO WS-OPTION-COUNT
+                END-IF
+            END-PERFORM
+            IF WS-OPTION-COUNT = 0
+                DISPLAY "ERROR: invalid tile at row " WS-R
+                        ", column " WS-C
+                STOP RUN RETURNING 1
+            END-IF
+    END-EVALUATE.
+
+PRUNE-CELL.
+    PERFORM VARYING WS-S FROM 1 BY 1 UNTIL WS-S > 6
+        IF WS-OPTION(WS-R, WS-C, WS-S) = "Y"
+            MOVE "Y" TO WS-KEEP
+            PERFORM VARYING WS-D FROM 1 BY 1 UNTIL WS-D > 4
+                IF WS-KEEP = "Y"
+                    PERFORM CHECK-DIRECTION
+                END-IF
+            END-PERFORM
+            IF WS-KEEP = "N"
+                MOVE "N" TO WS-OPTION(WS-R, WS-C, WS-S)
+                MOVE "Y" TO WS-CHANGED
+            END-IF
+        END-IF
+    END-PERFORM.
+
+CHECK-DIRECTION.
+    MOVE WS-SIDES(WS-S)(WS-D:1) TO WS-CUR-CONNECTION
+    MOVE WS-R TO WS-NR
+    MOVE WS-C TO WS-NC
+    EVALUATE WS-D
+        WHEN 1 SUBTRACT 1 FROM WS-NR
+        WHEN 2 ADD 1 TO WS-NC
+        WHEN 3 ADD 1 TO WS-NR
+        WHEN 4 SUBTRACT 1 FROM WS-NC
+    END-EVALUATE
+    EVALUATE WS-D
+        WHEN 1 MOVE 3 TO WS-OPPOSITE
+        WHEN 2 MOVE 4 TO WS-OPPOSITE
+        WHEN 3 MOVE 1 TO WS-OPPOSITE
+        WHEN 4 MOVE 2 TO WS-OPPOSITE
+    END-EVALUATE
+
+    IF WS-NR < 1 OR WS-NR > WS-HEIGHT
+        IF WS-CUR-CONNECTION = "1"
+            MOVE "N" TO WS-KEEP
+        END-IF
+    ELSE
+        IF WS-NC < 1 OR WS-NC > WS-WIDTH
+            IF WS-CUR-CONNECTION = "1"
+                MOVE "N" TO WS-KEEP
+            END-IF
+        ELSE
+            IF WS-ROW(WS-NR)(WS-NC:1) = "#"
+                IF WS-CUR-CONNECTION = "1"
+                    MOVE "N" TO WS-KEEP
+                END-IF
+            ELSE
+                MOVE "N" TO WS-SUPPORTED
+                PERFORM VARYING WS-N FROM 1 BY 1 UNTIL WS-N > 6
+                    IF WS-OPTION(WS-NR, WS-NC, WS-N) = "Y"
+                        IF WS-SIDES(WS-N)(WS-OPPOSITE:1)
+                           = WS-CUR-CONNECTION
+                            MOVE "Y" TO WS-SUPPORTED
+                        END-IF
+                    END-IF
+                END-PERFORM
+                IF WS-SUPPORTED = "N"
+                    MOVE "N" TO WS-KEEP
+                END-IF
+            END-IF
+        END-IF
+    END-IF.

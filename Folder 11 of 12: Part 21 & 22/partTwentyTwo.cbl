@@ -1,0 +1,206 @@
+       >>SOURCE FORMAT FREE
+IDENTIFICATION DIVISION.
+PROGRAM-ID. PART-TWENTY-TWO-CBL.
+
+ENVIRONMENT DIVISION.
+INPUT-OUTPUT SECTION.
+FILE-CONTROL.
+    SELECT PROG-FILE ASSIGN TO "input11.txt"
+        ORGANIZATION IS LINE SEQUENTIAL.
+
+DATA DIVISION.
+FILE SECTION.
+FD PROG-FILE.
+01 PROG-LINE          PIC X(200).
+
+WORKING-STORAGE SECTION.
+01 WS-EOF             PIC X VALUE "N".
+01 WS-PROG.
+   05 INSTR OCCURS 2000 TIMES.
+      10 I-OP         PIC 9.
+      10 I-X          PIC S9(18).
+      10 I-CMP        PIC 9.
+      10 I-Y          PIC S9(18).
+01 WS-N               PIC 9(5) VALUE 0.
+01 WS-T1              PIC X(30).
+01 WS-T2              PIC X(30).
+01 WS-T3              PIC X(30).
+01 WS-T4              PIC X(30).
+01 WS-T5              PIC X(30).
+01 WS-T6              PIC X(30).
+01 WS-T7              PIC X(30).
+01 WS-T8              PIC X(30).
+01 WS-T9              PIC X(30).
+01 WS-ACC             PIC S9(18) VALUE 2026.
+01 WS-I               PIC S9(5).
+01 WS-J               PIC S9(5).
+01 WS-K               PIC S9(5).
+01 WS-CUR-COUNT       PIC 9(6) VALUE 1.
+01 WS-NEXT-COUNT      PIC 9(6) VALUE 0.
+01 WS-ADD-LOW         PIC S9(18).
+01 WS-ADD-HIGH        PIC S9(18).
+01 WS-TEMP-LOW        PIC S9(18).
+01 WS-TEMP-HIGH       PIC S9(18).
+01 WS-TOTAL           PIC 9(18) VALUE 0.
+01 WS-SHOW            PIC Z(17)9.
+01 WS-CURRENT-RANGES.
+   05 CURRENT-RANGE OCCURS 300000 TIMES.
+      10 CURRENT-LOW  PIC S9(18).
+      10 CURRENT-HIGH PIC S9(18).
+01 WS-NEXT-RANGES.
+   05 NEXT-RANGE OCCURS 300000 TIMES.
+      10 NEXT-LOW     PIC S9(18).
+      10 NEXT-HIGH    PIC S9(18).
+
+PROCEDURE DIVISION.
+MAIN-PARA.
+    OPEN INPUT PROG-FILE
+    PERFORM UNTIL WS-EOF = "Y"
+        READ PROG-FILE
+            AT END MOVE "Y" TO WS-EOF
+            NOT AT END PERFORM PARSE-LINE
+        END-READ
+    END-PERFORM
+    CLOSE PROG-FILE
+
+    MOVE 2026 TO CURRENT-LOW(1) CURRENT-HIGH(1)
+
+    PERFORM VARYING WS-I FROM WS-N BY -1 UNTIL WS-I < 1
+        MOVE 0 TO WS-NEXT-COUNT
+
+        IF I-CMP(WS-I) = 1
+            PERFORM ADD-EXECUTED-RANGES
+            PERFORM ADD-SKIPPED-RANGES
+        ELSE
+            IF I-CMP(WS-I) = 2
+                PERFORM ADD-SKIPPED-RANGES
+            END-IF
+            PERFORM ADD-EXECUTED-RANGES
+        END-IF
+
+        MOVE WS-NEXT-COUNT TO WS-CUR-COUNT
+        PERFORM VARYING WS-K FROM 1 BY 1
+            UNTIL WS-K > WS-CUR-COUNT
+            MOVE NEXT-LOW(WS-K) TO CURRENT-LOW(WS-K)
+            MOVE NEXT-HIGH(WS-K) TO CURRENT-HIGH(WS-K)
+        END-PERFORM
+    END-PERFORM
+
+    MOVE 0 TO WS-TOTAL
+    PERFORM VARYING WS-J FROM 1 BY 1 UNTIL WS-J > WS-CUR-COUNT
+        COMPUTE WS-TOTAL = WS-TOTAL
+            + CURRENT-HIGH(WS-J) - CURRENT-LOW(WS-J) + 1
+    END-PERFORM
+    MOVE WS-TOTAL TO WS-SHOW
+    DISPLAY "LOCATION IDS: " FUNCTION TRIM(WS-SHOW)
+    STOP RUN.
+
+ADD-EXECUTED-RANGES.
+    IF I-OP(WS-I) = 1
+        MOVE 1 TO WS-J
+    ELSE
+        MOVE WS-CUR-COUNT TO WS-J
+    END-IF
+    PERFORM UNTIL (I-OP(WS-I) = 1 AND WS-J > WS-CUR-COUNT)
+               OR (I-OP(WS-I) = 2 AND WS-J < 1)
+        IF I-OP(WS-I) = 1
+            COMPUTE WS-ADD-LOW =
+                CURRENT-LOW(WS-J) - I-X(WS-I)
+            COMPUTE WS-ADD-HIGH =
+                CURRENT-HIGH(WS-J) - I-X(WS-I)
+            ADD 1 TO WS-J
+        ELSE
+            COMPUTE WS-ADD-LOW =
+                I-X(WS-I) - CURRENT-HIGH(WS-J)
+            COMPUTE WS-ADD-HIGH =
+                I-X(WS-I) - CURRENT-LOW(WS-J)
+            SUBTRACT 1 FROM WS-J
+        END-IF
+
+        IF I-CMP(WS-I) = 1
+            COMPUTE WS-TEMP-HIGH = I-Y(WS-I) - 1
+            IF WS-ADD-LOW <= WS-TEMP-HIGH
+                IF WS-ADD-HIGH > WS-TEMP-HIGH
+                    MOVE WS-TEMP-HIGH TO WS-ADD-HIGH
+                END-IF
+                PERFORM APPEND-RANGE
+            END-IF
+        ELSE
+            IF I-CMP(WS-I) = 2
+                COMPUTE WS-TEMP-LOW = I-Y(WS-I) + 1
+                IF WS-ADD-HIGH >= WS-TEMP-LOW
+                    IF WS-ADD-LOW < WS-TEMP-LOW
+                        MOVE WS-TEMP-LOW TO WS-ADD-LOW
+                    END-IF
+                    PERFORM APPEND-RANGE
+                END-IF
+            ELSE
+                PERFORM APPEND-RANGE
+            END-IF
+        END-IF
+    END-PERFORM.
+
+ADD-SKIPPED-RANGES.
+    PERFORM VARYING WS-J FROM 1 BY 1 UNTIL WS-J > WS-CUR-COUNT
+        MOVE CURRENT-LOW(WS-J) TO WS-ADD-LOW
+        MOVE CURRENT-HIGH(WS-J) TO WS-ADD-HIGH
+        IF I-CMP(WS-I) = 1
+            IF WS-ADD-LOW < I-Y(WS-I)
+                MOVE I-Y(WS-I) TO WS-ADD-LOW
+            END-IF
+            IF WS-ADD-LOW <= WS-ADD-HIGH
+                PERFORM APPEND-RANGE
+            END-IF
+        ELSE
+            IF WS-ADD-HIGH > I-Y(WS-I)
+                MOVE I-Y(WS-I) TO WS-ADD-HIGH
+            END-IF
+            IF WS-ADD-LOW <= WS-ADD-HIGH
+                PERFORM APPEND-RANGE
+            END-IF
+        END-IF
+    END-PERFORM.
+
+APPEND-RANGE.
+    IF WS-NEXT-COUNT = 0
+        MOVE 1 TO WS-NEXT-COUNT
+        MOVE WS-ADD-LOW TO NEXT-LOW(WS-NEXT-COUNT)
+        MOVE WS-ADD-HIGH TO NEXT-HIGH(WS-NEXT-COUNT)
+    ELSE
+        IF WS-ADD-LOW <= NEXT-HIGH(WS-NEXT-COUNT) + 1
+            IF WS-ADD-HIGH > NEXT-HIGH(WS-NEXT-COUNT)
+                MOVE WS-ADD-HIGH TO NEXT-HIGH(WS-NEXT-COUNT)
+            END-IF
+        ELSE
+            ADD 1 TO WS-NEXT-COUNT
+            MOVE WS-ADD-LOW TO NEXT-LOW(WS-NEXT-COUNT)
+            MOVE WS-ADD-HIGH TO NEXT-HIGH(WS-NEXT-COUNT)
+        END-IF
+    END-IF.
+
+PARSE-LINE.
+    MOVE SPACES TO WS-T1 WS-T2 WS-T3 WS-T4 WS-T5
+                   WS-T6 WS-T7 WS-T8 WS-T9
+    UNSTRING PROG-LINE DELIMITED BY ALL SPACE
+        INTO WS-T1 WS-T2 WS-T3 WS-T4 WS-T5 WS-T6 WS-T7 WS-T8 WS-T9
+    IF WS-T1 = SPACES
+        EXIT PARAGRAPH
+    END-IF
+    ADD 1 TO WS-N
+    MOVE 0 TO I-CMP(WS-N)
+    MOVE 0 TO I-Y(WS-N)
+    IF WS-T3 = "acc"
+        MOVE 1 TO I-OP(WS-N)
+        COMPUTE I-X(WS-N) = FUNCTION NUMVAL(WS-T5)
+    ELSE
+        MOVE 2 TO I-OP(WS-N)
+        COMPUTE I-X(WS-N) = FUNCTION NUMVAL(WS-T3)
+    END-IF
+    IF WS-T6 = "if"
+        IF WS-T8 = "<"
+            MOVE 1 TO I-CMP(WS-N)
+        ELSE
+            MOVE 2 TO I-CMP(WS-N)
+        END-IF
+        COMPUTE I-Y(WS-N) = FUNCTION NUMVAL(WS-T9)
+    END-IF.

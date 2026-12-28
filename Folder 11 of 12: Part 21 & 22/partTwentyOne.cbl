@@ -1,0 +1,102 @@
+>>SOURCE FORMAT FREE
+IDENTIFICATION DIVISION.
+PROGRAM-ID. PART-TWENTY-ONE-CBL.
+
+ENVIRONMENT DIVISION.
+INPUT-OUTPUT SECTION.
+FILE-CONTROL.
+    SELECT PROG-FILE ASSIGN TO "input11.txt"
+        ORGANIZATION IS LINE SEQUENTIAL.
+
+DATA DIVISION.
+FILE SECTION.
+FD PROG-FILE.
+01 PROG-LINE          PIC X(200).
+
+WORKING-STORAGE SECTION.
+01 WS-EOF             PIC X VALUE "N".
+01 WS-PROG.
+   05 INSTR OCCURS 2000 TIMES.
+      10 I-OP         PIC 9.
+      10 I-X          PIC S9(18).
+      10 I-CMP        PIC 9.
+      10 I-Y          PIC S9(18).
+01 WS-N               PIC 9(5) VALUE 0.
+01 WS-T1              PIC X(30).
+01 WS-T2              PIC X(30).
+01 WS-T3              PIC X(30).
+01 WS-T4              PIC X(30).
+01 WS-T5              PIC X(30).
+01 WS-T6              PIC X(30).
+01 WS-T7              PIC X(30).
+01 WS-T8              PIC X(30).
+01 WS-T9              PIC X(30).
+01 WS-CMD             PIC X(40) VALUE SPACES.
+01 WS-ACC             PIC S9(18) VALUE 2026.
+01 WS-I               PIC 9(5).
+01 WS-RUN             PIC X.
+01 WS-SHOW            PIC -(17)9.
+
+PROCEDURE DIVISION.
+MAIN-PARA.
+    ACCEPT WS-CMD FROM COMMAND-LINE
+    IF WS-CMD NOT = SPACES
+        COMPUTE WS-ACC = FUNCTION NUMVAL(WS-CMD)
+    END-IF
+    OPEN INPUT PROG-FILE
+    PERFORM UNTIL WS-EOF = "Y"
+        READ PROG-FILE
+            AT END MOVE "Y" TO WS-EOF
+            NOT AT END PERFORM PARSE-LINE
+        END-READ
+    END-PERFORM
+    CLOSE PROG-FILE
+    DISPLAY WS-N " instructions"
+
+    PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > WS-N
+        MOVE "Y" TO WS-RUN
+        IF I-CMP(WS-I) = 1 AND NOT WS-ACC < I-Y(WS-I)
+            MOVE "N" TO WS-RUN
+        END-IF
+        IF I-CMP(WS-I) = 2 AND NOT WS-ACC > I-Y(WS-I)
+            MOVE "N" TO WS-RUN
+        END-IF
+        IF WS-RUN = "Y"
+            IF I-OP(WS-I) = 1
+                COMPUTE WS-ACC = WS-ACC + I-X(WS-I)
+            ELSE
+                COMPUTE WS-ACC = I-X(WS-I) - WS-ACC
+            END-IF
+        END-IF
+    END-PERFORM
+
+    MOVE WS-ACC TO WS-SHOW
+    DISPLAY "LOCATION ID: " FUNCTION TRIM(WS-SHOW)
+    STOP RUN.
+
+PARSE-LINE.
+    MOVE SPACES TO WS-T1 WS-T2 WS-T3 WS-T4 WS-T5
+                   WS-T6 WS-T7 WS-T8 WS-T9
+    UNSTRING PROG-LINE DELIMITED BY ALL SPACE
+        INTO WS-T1 WS-T2 WS-T3 WS-T4 WS-T5 WS-T6 WS-T7 WS-T8 WS-T9
+    IF WS-T1 = SPACES
+        EXIT PARAGRAPH
+    END-IF
+    ADD 1 TO WS-N
+    MOVE 0 TO I-CMP(WS-N)
+    MOVE 0 TO I-Y(WS-N)
+    IF WS-T3 = "acc"
+        MOVE 1 TO I-OP(WS-N)
+        COMPUTE I-X(WS-N) = FUNCTION NUMVAL(WS-T5)
+    ELSE
+        MOVE 2 TO I-OP(WS-N)
+        COMPUTE I-X(WS-N) = FUNCTION NUMVAL(WS-T3)
+    END-IF
+    IF WS-T6 = "if"
+        IF WS-T8 = "<"
+            MOVE 1 TO I-CMP(WS-N)
+        ELSE
+            MOVE 2 TO I-CMP(WS-N)
+        END-IF
+        COMPUTE I-Y(WS-N) = FUNCTION NUMVAL(WS-T9)
+    END-IF.

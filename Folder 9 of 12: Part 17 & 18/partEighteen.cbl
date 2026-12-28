@@ -1,0 +1,595 @@
+>>SOURCE FORMAT FREE
+IDENTIFICATION DIVISION.
+PROGRAM-ID. PART-EIGHTEEN-CBL.
+
+ENVIRONMENT DIVISION.
+INPUT-OUTPUT SECTION.
+FILE-CONTROL.
+    SELECT BOARD-FILE ASSIGN TO "input9.txt"
+        ORGANIZATION IS LINE SEQUENTIAL.
+
+DATA DIVISION.
+FILE SECTION.
+FD BOARD-FILE.
+01 BOARD-LINE PIC X(200).
+
+WORKING-STORAGE SECTION.
+01 WS-EOF PIC X VALUE "N".
+01 WS-HEIGHT PIC 9(4) COMP-5 VALUE 0.
+01 WS-WIDTH PIC 9(4) COMP-5 VALUE 0.
+01 WS-LINE-LENGTH PIC 9(4) COMP-5.
+01 WS-ROW-DATA.
+   05 WS-ROW OCCURS 200 TIMES PIC X(200).
+01 WS-CELL-DATA.
+   05 WS-CELL-ENTRY OCCURS 40000 TIMES.
+      10 WS-CELL-CHAR PIC X.
+      10 WS-CELL-ROW PIC 9(4) COMP-5.
+      10 WS-CELL-COL PIC 9(4) COMP-5.
+01 WS-DOMAINS.
+   05 WS-DOMAIN OCCURS 40000 TIMES.
+      10 WS-OPTION OCCURS 6 TIMES PIC X.
+01 WS-SHAPES.
+   05 WS-SHAPE OCCURS 6 TIMES PIC X.
+01 WS-CONNECTIONS.
+   05 WS-SIDES OCCURS 6 TIMES PIC X(4).
+01 WS-BASE-TIMES.
+   05 WS-BASE-TIME OCCURS 6 TIMES PIC 9(2) COMP-5.
+01 WS-PARENTS.
+   05 WS-PARENT OCCURS 40000 TIMES PIC 9(5) COMP-5.
+01 WS-SET-SIZES.
+   05 WS-SET-SIZE OCCURS 40000 TIMES PIC 9(5) COMP-5.
+01 WS-QUEUE-DATA.
+   05 WS-QUEUE-ENTRY OCCURS 1000000 TIMES PIC 9(5) COMP-5.
+01 WS-QUEUE-STATE.
+   05 WS-IN-QUEUE OCCURS 40000 TIMES PIC X.
+01 WS-TRAIL-DATA.
+   05 WS-TRAIL-ENTRY OCCURS 300000 TIMES.
+      10 WS-TRAIL-CELL PIC 9(5) COMP-5.
+      10 WS-TRAIL-SHAPE PIC 9 COMP-5.
+01 WS-DECISION-STACK.
+   05 WS-DECISION OCCURS 40000 TIMES.
+      10 WS-FRAME-CELL PIC 9(5) COMP-5.
+      10 WS-FRAME-NEXT-SHAPE PIC 9 COMP-5.
+      10 WS-FRAME-TRAIL-MARK PIC 9(9) COMP-5.
+
+01 WS-I PIC 9(9) COMP-5.
+01 WS-J PIC 9(9) COMP-5.
+01 WS-R PIC 9(4) COMP-5.
+01 WS-C PIC 9(4) COMP-5.
+01 WS-S PIC 9 COMP-5.
+01 WS-D PIC 9 COMP-5.
+01 WS-N PIC 9 COMP-5.
+01 WS-CELL PIC 9(5) COMP-5.
+01 WS-NEIGHBOR PIC 9(5) COMP-5.
+01 WS-ENQUEUE-INDEX PIC 9(5) COMP-5.
+01 WS-SEED-CELL PIC 9(5) COMP-5.
+01 WS-TOTAL-CELLS PIC 9(9) COMP-5 VALUE 0.
+01 WS-ACTIVE-COUNT PIC 9(9) COMP-5 VALUE 0.
+01 WS-OPTION-COUNT PIC 9(2) COMP-5.
+01 WS-QUEUE-HEAD PIC 9(9) COMP-5.
+01 WS-QUEUE-TAIL PIC 9(9) COMP-5.
+01 WS-TRAIL-TOP PIC 9(9) COMP-5 VALUE 0.
+01 WS-TRAIL-MARK PIC 9(9) COMP-5.
+01 WS-DEPTH PIC 9(9) COMP-5 VALUE 0.
+01 WS-BRANCH-CELL PIC 9(5) COMP-5.
+01 WS-BRANCH-COUNT PIC 9 COMP-5.
+01 WS-PICKED-SHAPE PIC 9 COMP-5.
+01 WS-FACTOR PIC 9(8) COMP-5.
+01 WS-TOTAL PIC 9(18) COMP-5 VALUE 0.
+01 WS-TILE-TIME PIC 9(18) COMP-5.
+01 WS-DISPLAY-TOTAL PIC Z(17)9.
+01 WS-CUR-CONNECTION PIC X.
+01 WS-SUPPORTED PIC X.
+01 WS-KEEP PIC X.
+01 WS-CELL-CHANGED PIC X.
+01 WS-ALL-SEED PIC X.
+01 WS-TRACK-TRAIL PIC X.
+01 WS-PROP-OK PIC X.
+01 WS-HAVE-OPTION PIC X.
+01 WS-HAVE-CHOICE PIC X.
+01 WS-SOLVED PIC X VALUE "N".
+01 WS-SEARCH-FAILED PIC X VALUE "N".
+01 WS-CIRCUIT-STATE PIC X.
+01 WS-FORCED PIC X.
+01 WS-FOUND-OPTION PIC X.
+01 WS-RESOURCE-ERROR PIC X VALUE "N".
+01 WS-QUEUE-ERROR PIC X VALUE "N".
+01 WS-TEST-CELL PIC 9(5) COMP-5.
+01 WS-TEST-D PIC 9 COMP-5.
+01 WS-U PIC 9(5) COMP-5.
+01 WS-V PIC 9(5) COMP-5.
+01 WS-ROOT-U PIC 9(5) COMP-5.
+01 WS-ROOT-V PIC 9(5) COMP-5.
+01 WS-TEMP-ROOT PIC 9(5) COMP-5.
+
+PROCEDURE DIVISION.
+MAIN-PARA.
+    MOVE "|" TO WS-SHAPE(1)
+    MOVE "-" TO WS-SHAPE(2)
+    MOVE "F" TO WS-SHAPE(3)
+    MOVE "7" TO WS-SHAPE(4)
+    MOVE "L" TO WS-SHAPE(5)
+    MOVE "J" TO WS-SHAPE(6)
+
+    MOVE "1010" TO WS-SIDES(1)
+    MOVE "0101" TO WS-SIDES(2)
+    MOVE "0110" TO WS-SIDES(3)
+    MOVE "0011" TO WS-SIDES(4)
+    MOVE "1100" TO WS-SIDES(5)
+    MOVE "1001" TO WS-SIDES(6)
+
+    MOVE 2 TO WS-BASE-TIME(1)
+    MOVE 3 TO WS-BASE-TIME(2)
+    MOVE 5 TO WS-BASE-TIME(3)
+    MOVE 7 TO WS-BASE-TIME(4)
+    MOVE 11 TO WS-BASE-TIME(5)
+    MOVE 13 TO WS-BASE-TIME(6)
+
+    OPEN INPUT BOARD-FILE
+    PERFORM UNTIL WS-EOF = "Y"
+        READ BOARD-FILE
+            AT END MOVE "Y" TO WS-EOF
+            NOT AT END PERFORM LOAD-ROW
+        END-READ
+    END-PERFORM
+    CLOSE BOARD-FILE
+
+    IF WS-HEIGHT = 0 OR WS-WIDTH = 0
+        DISPLAY "ERROR: input9.txt is empty"
+        STOP RUN RETURNING 1
+    END-IF
+
+    COMPUTE WS-TOTAL-CELLS = WS-HEIGHT * WS-WIDTH
+    PERFORM INITIALIZE-BOARD
+    IF WS-RESOURCE-ERROR = "Y"
+        STOP RUN RETURNING 1
+    END-IF
+
+    MOVE "Y" TO WS-ALL-SEED
+    MOVE "N" TO WS-TRACK-TRAIL
+    PERFORM PROPAGATE
+    IF WS-RESOURCE-ERROR = "Y"
+        DISPLAY "ERROR: propagation storage limit exceeded"
+        STOP RUN RETURNING 1
+    END-IF
+    IF WS-PROP-OK = "N"
+        DISPLAY "ERROR: input has no consistent trace assignment"
+        STOP RUN RETURNING 1
+    END-IF
+
+    MOVE 0 TO WS-TRAIL-TOP WS-DEPTH
+    MOVE "Y" TO WS-TRACK-TRAIL
+    PERFORM UNTIL WS-SOLVED = "Y" OR WS-SEARCH-FAILED = "Y"
+        PERFORM CHECK-CIRCUIT
+        EVALUATE WS-CIRCUIT-STATE
+            WHEN "S"
+                MOVE "Y" TO WS-SOLVED
+            WHEN "F"
+                PERFORM TRY-CHOICES
+            WHEN OTHER
+                PERFORM SELECT-BRANCH
+                IF WS-BRANCH-CELL = 0
+                    MOVE "Y" TO WS-SEARCH-FAILED
+                ELSE
+                    IF WS-DEPTH = 40000
+                        MOVE "Y" TO WS-RESOURCE-ERROR
+                        MOVE "Y" TO WS-SEARCH-FAILED
+                    ELSE
+                        ADD 1 TO WS-DEPTH
+                        MOVE WS-BRANCH-CELL
+                            TO WS-FRAME-CELL(WS-DEPTH)
+                        MOVE 0 TO WS-FRAME-NEXT-SHAPE(WS-DEPTH)
+                        MOVE WS-TRAIL-TOP
+                            TO WS-FRAME-TRAIL-MARK(WS-DEPTH)
+                        PERFORM TRY-CHOICES
+                    END-IF
+                END-IF
+        END-EVALUATE
+        IF WS-RESOURCE-ERROR = "Y"
+            MOVE "Y" TO WS-SEARCH-FAILED
+        END-IF
+    END-PERFORM
+
+    IF WS-RESOURCE-ERROR = "Y"
+        DISPLAY "ERROR: solver storage limit exceeded"
+        STOP RUN RETURNING 1
+    END-IF
+    IF WS-SOLVED NOT = "Y"
+        DISPLAY "ERROR: no single-circuit completion exists"
+        STOP RUN RETURNING 1
+    END-IF
+
+    PERFORM VARYING WS-CELL FROM 1 BY 1
+            UNTIL WS-CELL > WS-TOTAL-CELLS
+        IF WS-CELL-CHAR(WS-CELL) NOT = "#"
+            PERFORM VARYING WS-S FROM 1 BY 1 UNTIL WS-S > 6
+                IF WS-OPTION(WS-CELL, WS-S) = "Y"
+                    COMPUTE WS-FACTOR = WS-CELL-ROW(WS-CELL)
+                        + 1000 * (WS-CELL-COL(WS-CELL) - 1)
+                    COMPUTE WS-TILE-TIME =
+                        WS-BASE-TIME(WS-S) * WS-FACTOR
+                    ADD WS-TILE-TIME TO WS-TOTAL
+                END-IF
+            END-PERFORM
+        END-IF
+    END-PERFORM
+
+    MOVE WS-TOTAL TO WS-DISPLAY-TOTAL
+    DISPLAY "PRINT TIME: " FUNCTION TRIM(WS-DISPLAY-TOTAL)
+            " microseconds"
+    STOP RUN.
+
+LOAD-ROW.
+    COMPUTE WS-LINE-LENGTH =
+        FUNCTION LENGTH(FUNCTION TRIM(BOARD-LINE TRAILING))
+    IF WS-LINE-LENGTH = 0
+        DISPLAY "ERROR: input9.txt contains an empty row"
+        STOP RUN RETURNING 1
+    END-IF
+    IF WS-HEIGHT = 200 OR WS-LINE-LENGTH > 200
+        DISPLAY "ERROR: board exceeds 200 rows or columns"
+        STOP RUN RETURNING 1
+    END-IF
+    IF WS-HEIGHT = 0
+        MOVE WS-LINE-LENGTH TO WS-WIDTH
+    ELSE
+        IF WS-LINE-LENGTH NOT = WS-WIDTH
+            DISPLAY "ERROR: input9.txt rows have different widths"
+            STOP RUN RETURNING 1
+        END-IF
+    END-IF
+    ADD 1 TO WS-HEIGHT
+    MOVE BOARD-LINE TO WS-ROW(WS-HEIGHT).
+
+INITIALIZE-BOARD.
+    PERFORM VARYING WS-R FROM 1 BY 1 UNTIL WS-R > WS-HEIGHT
+        PERFORM VARYING WS-C FROM 1 BY 1 UNTIL WS-C > WS-WIDTH
+            COMPUTE WS-CELL = (WS-R - 1) * WS-WIDTH + WS-C
+            MOVE WS-ROW(WS-R)(WS-C:1) TO WS-CELL-CHAR(WS-CELL)
+            MOVE WS-R TO WS-CELL-ROW(WS-CELL)
+            MOVE WS-C TO WS-CELL-COL(WS-CELL)
+            PERFORM VARYING WS-S FROM 1 BY 1 UNTIL WS-S > 6
+                MOVE "N" TO WS-OPTION(WS-CELL, WS-S)
+            END-PERFORM
+            EVALUATE WS-CELL-CHAR(WS-CELL)
+                WHEN "#"
+                    CONTINUE
+                WHEN "."
+                    ADD 1 TO WS-ACTIVE-COUNT
+                    PERFORM VARYING WS-S FROM 1 BY 1
+                            UNTIL WS-S > 6
+                        MOVE "Y" TO WS-OPTION(WS-CELL, WS-S)
+                    END-PERFORM
+                WHEN OTHER
+                    ADD 1 TO WS-ACTIVE-COUNT
+                    MOVE 0 TO WS-OPTION-COUNT
+                    PERFORM VARYING WS-S FROM 1 BY 1
+                            UNTIL WS-S > 6
+                        IF WS-CELL-CHAR(WS-CELL) = WS-SHAPE(WS-S)
+                            MOVE "Y" TO WS-OPTION(WS-CELL, WS-S)
+                            ADD 1 TO WS-OPTION-COUNT
+                        END-IF
+                    END-PERFORM
+                    IF WS-OPTION-COUNT = 0
+                        DISPLAY "ERROR: invalid tile at row " WS-R
+                                ", column " WS-C
+                        MOVE "Y" TO WS-RESOURCE-ERROR
+                    END-IF
+            END-EVALUATE
+        END-PERFORM
+    END-PERFORM.
+
+PROPAGATE.
+    MOVE "Y" TO WS-PROP-OK
+    MOVE "N" TO WS-QUEUE-ERROR
+    MOVE 1 TO WS-QUEUE-HEAD
+    MOVE 0 TO WS-QUEUE-TAIL
+    PERFORM VARYING WS-I FROM 1 BY 1
+            UNTIL WS-I > WS-TOTAL-CELLS
+        MOVE "N" TO WS-IN-QUEUE(WS-I)
+    END-PERFORM
+
+    IF WS-ALL-SEED = "Y"
+        PERFORM VARYING WS-I FROM 1 BY 1
+                UNTIL WS-I > WS-TOTAL-CELLS
+            IF WS-CELL-CHAR(WS-I) NOT = "#"
+                MOVE WS-I TO WS-ENQUEUE-INDEX
+                PERFORM ENQUEUE-CELL
+            END-IF
+        END-PERFORM
+    ELSE
+        MOVE WS-SEED-CELL TO WS-ENQUEUE-INDEX
+        PERFORM ENQUEUE-CELL
+        MOVE WS-SEED-CELL TO WS-CELL
+        PERFORM ENQUEUE-NEIGHBORS
+    END-IF
+
+    PERFORM UNTIL WS-QUEUE-HEAD > WS-QUEUE-TAIL
+            OR WS-PROP-OK = "N" OR WS-QUEUE-ERROR = "Y"
+        MOVE WS-QUEUE-ENTRY(WS-QUEUE-HEAD) TO WS-CELL
+        ADD 1 TO WS-QUEUE-HEAD
+        MOVE "N" TO WS-IN-QUEUE(WS-CELL)
+        PERFORM PRUNE-CELL
+    END-PERFORM
+    IF WS-QUEUE-ERROR = "Y"
+        MOVE "Y" TO WS-RESOURCE-ERROR
+    END-IF.
+
+ENQUEUE-CELL.
+    IF WS-ENQUEUE-INDEX > 0
+        IF WS-CELL-CHAR(WS-ENQUEUE-INDEX) NOT = "#"
+            IF WS-IN-QUEUE(WS-ENQUEUE-INDEX) = "N"
+                IF WS-QUEUE-TAIL >= 1000000
+                    MOVE "Y" TO WS-QUEUE-ERROR
+                ELSE
+                    ADD 1 TO WS-QUEUE-TAIL
+                    MOVE WS-ENQUEUE-INDEX
+                        TO WS-QUEUE-ENTRY(WS-QUEUE-TAIL)
+                    MOVE "Y" TO WS-IN-QUEUE(WS-ENQUEUE-INDEX)
+                END-IF
+            END-IF
+        END-IF
+    END-IF.
+
+ENQUEUE-NEIGHBORS.
+    PERFORM VARYING WS-D FROM 1 BY 1 UNTIL WS-D > 4
+        PERFORM GET-NEIGHBOR
+        IF WS-NEIGHBOR > 0
+            MOVE WS-NEIGHBOR TO WS-ENQUEUE-INDEX
+            PERFORM ENQUEUE-CELL
+        END-IF
+    END-PERFORM.
+
+GET-NEIGHBOR.
+    MOVE 0 TO WS-NEIGHBOR
+    EVALUATE WS-D
+        WHEN 1
+            IF WS-CELL-ROW(WS-CELL) > 1
+                COMPUTE WS-NEIGHBOR = WS-CELL - WS-WIDTH
+            END-IF
+        WHEN 2
+            IF WS-CELL-COL(WS-CELL) < WS-WIDTH
+                COMPUTE WS-NEIGHBOR = WS-CELL + 1
+            END-IF
+        WHEN 3
+            IF WS-CELL-ROW(WS-CELL) < WS-HEIGHT
+                COMPUTE WS-NEIGHBOR = WS-CELL + WS-WIDTH
+            END-IF
+        WHEN 4
+            IF WS-CELL-COL(WS-CELL) > 1
+                COMPUTE WS-NEIGHBOR = WS-CELL - 1
+            END-IF
+    END-EVALUATE.
+
+PRUNE-CELL.
+    MOVE "N" TO WS-CELL-CHANGED
+    PERFORM VARYING WS-S FROM 1 BY 1
+            UNTIL WS-S > 6 OR WS-RESOURCE-ERROR = "Y"
+        IF WS-OPTION(WS-CELL, WS-S) = "Y"
+            MOVE "Y" TO WS-KEEP
+            PERFORM VARYING WS-D FROM 1 BY 1
+                    UNTIL WS-D > 4 OR WS-KEEP = "N"
+                PERFORM CHECK-DIRECTION
+            END-PERFORM
+            IF WS-KEEP = "N"
+                PERFORM REMOVE-OPTION
+                MOVE "Y" TO WS-CELL-CHANGED
+            END-IF
+        END-IF
+    END-PERFORM
+
+    MOVE 0 TO WS-OPTION-COUNT
+    PERFORM VARYING WS-S FROM 1 BY 1 UNTIL WS-S > 6
+        IF WS-OPTION(WS-CELL, WS-S) = "Y"
+            ADD 1 TO WS-OPTION-COUNT
+        END-IF
+    END-PERFORM
+    IF WS-OPTION-COUNT = 0
+        MOVE "N" TO WS-PROP-OK
+    ELSE
+        IF WS-CELL-CHANGED = "Y"
+            PERFORM ENQUEUE-NEIGHBORS
+        END-IF
+    END-IF.
+
+CHECK-DIRECTION.
+    MOVE WS-SIDES(WS-S)(WS-D:1) TO WS-CUR-CONNECTION
+    PERFORM GET-NEIGHBOR
+    IF WS-NEIGHBOR = 0
+        IF WS-CUR-CONNECTION = "1"
+            MOVE "N" TO WS-KEEP
+        END-IF
+    ELSE
+        IF WS-CELL-CHAR(WS-NEIGHBOR) = "#"
+            IF WS-CUR-CONNECTION = "1"
+                MOVE "N" TO WS-KEEP
+            END-IF
+        ELSE
+            MOVE "N" TO WS-SUPPORTED
+            PERFORM VARYING WS-N FROM 1 BY 1 UNTIL WS-N > 6
+                IF WS-OPTION(WS-NEIGHBOR, WS-N) = "Y"
+                    IF WS-SIDES(WS-N)(FUNCTION MOD(WS-D + 1, 4)
+                        + 1:1) = WS-CUR-CONNECTION
+                        MOVE "Y" TO WS-SUPPORTED
+                    END-IF
+                END-IF
+            END-PERFORM
+            IF WS-SUPPORTED = "N"
+                MOVE "N" TO WS-KEEP
+            END-IF
+        END-IF
+    END-IF.
+
+REMOVE-OPTION.
+    IF WS-TRACK-TRAIL = "Y"
+        IF WS-TRAIL-TOP >= 300000
+            MOVE "Y" TO WS-RESOURCE-ERROR
+        ELSE
+            ADD 1 TO WS-TRAIL-TOP
+            MOVE WS-CELL TO WS-TRAIL-CELL(WS-TRAIL-TOP)
+            MOVE WS-S TO WS-TRAIL-SHAPE(WS-TRAIL-TOP)
+            MOVE "N" TO WS-OPTION(WS-CELL, WS-S)
+        END-IF
+    ELSE
+        MOVE "N" TO WS-OPTION(WS-CELL, WS-S)
+    END-IF.
+
+CHECK-CIRCUIT.
+    MOVE "N" TO WS-CIRCUIT-STATE
+    PERFORM VARYING WS-CELL FROM 1 BY 1
+            UNTIL WS-CELL > WS-TOTAL-CELLS
+        IF WS-CELL-CHAR(WS-CELL) = "#"
+            MOVE 0 TO WS-PARENT(WS-CELL) WS-SET-SIZE(WS-CELL)
+        ELSE
+            MOVE WS-CELL TO WS-PARENT(WS-CELL)
+            MOVE 1 TO WS-SET-SIZE(WS-CELL)
+        END-IF
+    END-PERFORM
+
+    PERFORM VARYING WS-CELL FROM 1 BY 1
+            UNTIL WS-CELL > WS-TOTAL-CELLS
+               OR WS-CIRCUIT-STATE NOT = "N"
+        IF WS-CELL-CHAR(WS-CELL) NOT = "#"
+            PERFORM VARYING WS-D FROM 2 BY 1
+                    UNTIL WS-D > 3 OR WS-CIRCUIT-STATE NOT = "N"
+                PERFORM GET-NEIGHBOR
+                IF WS-NEIGHBOR > 0
+                    IF WS-CELL-CHAR(WS-NEIGHBOR) NOT = "#"
+                        MOVE WS-CELL TO WS-TEST-CELL
+                        MOVE WS-D TO WS-TEST-D
+                        PERFORM DIRECTION-FORCED
+                        IF WS-FORCED = "Y"
+                            MOVE WS-NEIGHBOR TO WS-TEST-CELL
+                            IF WS-D = 2
+                                MOVE 4 TO WS-TEST-D
+                            ELSE
+                                MOVE 1 TO WS-TEST-D
+                            END-IF
+                            PERFORM DIRECTION-FORCED
+                            IF WS-FORCED = "Y"
+                                MOVE WS-CELL TO WS-U
+                                MOVE WS-NEIGHBOR TO WS-V
+                                PERFORM JOIN-SETS
+                            END-IF
+                        END-IF
+                    END-IF
+                END-IF
+            END-PERFORM
+        END-IF
+    END-PERFORM.
+
+DIRECTION-FORCED.
+    MOVE "Y" TO WS-FORCED
+    MOVE "N" TO WS-FOUND-OPTION
+    PERFORM VARYING WS-S FROM 1 BY 1 UNTIL WS-S > 6
+        IF WS-OPTION(WS-TEST-CELL, WS-S) = "Y"
+            MOVE "Y" TO WS-FOUND-OPTION
+            IF WS-SIDES(WS-S)(WS-TEST-D:1) = "0"
+                MOVE "N" TO WS-FORCED
+            END-IF
+        END-IF
+    END-PERFORM
+    IF WS-FOUND-OPTION = "N"
+        MOVE "N" TO WS-FORCED
+    END-IF.
+
+JOIN-SETS.
+    MOVE WS-U TO WS-ROOT-U
+    PERFORM UNTIL WS-PARENT(WS-ROOT-U) = WS-ROOT-U
+        MOVE WS-PARENT(WS-ROOT-U) TO WS-ROOT-U
+    END-PERFORM
+    MOVE WS-V TO WS-ROOT-V
+    PERFORM UNTIL WS-PARENT(WS-ROOT-V) = WS-ROOT-V
+        MOVE WS-PARENT(WS-ROOT-V) TO WS-ROOT-V
+    END-PERFORM
+
+    IF WS-ROOT-U = WS-ROOT-V
+        IF WS-SET-SIZE(WS-ROOT-U) = WS-ACTIVE-COUNT
+            MOVE "S" TO WS-CIRCUIT-STATE
+        ELSE
+            MOVE "F" TO WS-CIRCUIT-STATE
+        END-IF
+    ELSE
+        IF WS-SET-SIZE(WS-ROOT-U) < WS-SET-SIZE(WS-ROOT-V)
+            MOVE WS-ROOT-U TO WS-TEMP-ROOT
+            MOVE WS-ROOT-V TO WS-ROOT-U
+            MOVE WS-TEMP-ROOT TO WS-ROOT-V
+        END-IF
+        MOVE WS-ROOT-U TO WS-PARENT(WS-ROOT-V)
+        ADD WS-SET-SIZE(WS-ROOT-V) TO WS-SET-SIZE(WS-ROOT-U)
+    END-IF.
+
+SELECT-BRANCH.
+    MOVE 0 TO WS-BRANCH-CELL
+    MOVE 7 TO WS-BRANCH-COUNT
+    PERFORM VARYING WS-CELL FROM 1 BY 1
+            UNTIL WS-CELL > WS-TOTAL-CELLS
+        IF WS-CELL-CHAR(WS-CELL) NOT = "#"
+            MOVE 0 TO WS-OPTION-COUNT
+            PERFORM VARYING WS-S FROM 1 BY 1 UNTIL WS-S > 6
+                IF WS-OPTION(WS-CELL, WS-S) = "Y"
+                    ADD 1 TO WS-OPTION-COUNT
+                END-IF
+            END-PERFORM
+            IF WS-OPTION-COUNT > 1
+                IF WS-OPTION-COUNT < WS-BRANCH-COUNT
+                    MOVE WS-CELL TO WS-BRANCH-CELL
+                    MOVE WS-OPTION-COUNT TO WS-BRANCH-COUNT
+                END-IF
+            END-IF
+        END-IF
+    END-PERFORM.
+
+TRY-CHOICES.
+    MOVE "N" TO WS-HAVE-CHOICE
+    PERFORM UNTIL WS-HAVE-CHOICE = "Y"
+            OR WS-SEARCH-FAILED = "Y"
+            OR WS-RESOURCE-ERROR = "Y"
+        IF WS-DEPTH = 0
+            MOVE "Y" TO WS-SEARCH-FAILED
+        ELSE
+            MOVE WS-FRAME-TRAIL-MARK(WS-DEPTH) TO WS-TRAIL-MARK
+            PERFORM RESTORE-TRAIL
+            MOVE 0 TO WS-PICKED-SHAPE
+            COMPUTE WS-S = WS-FRAME-NEXT-SHAPE(WS-DEPTH) + 1
+            PERFORM UNTIL WS-S > 6 OR WS-PICKED-SHAPE > 0
+                MOVE WS-FRAME-CELL(WS-DEPTH) TO WS-CELL
+                IF WS-OPTION(WS-CELL, WS-S) = "Y"
+                    MOVE WS-S TO WS-PICKED-SHAPE
+                END-IF
+                ADD 1 TO WS-S
+            END-PERFORM
+
+            IF WS-PICKED-SHAPE = 0
+                SUBTRACT 1 FROM WS-DEPTH
+                IF WS-DEPTH = 0
+                    MOVE "Y" TO WS-SEARCH-FAILED
+                END-IF
+            ELSE
+                MOVE WS-PICKED-SHAPE
+                    TO WS-FRAME-NEXT-SHAPE(WS-DEPTH)
+                MOVE WS-FRAME-CELL(WS-DEPTH) TO WS-CELL
+                PERFORM VARYING WS-S FROM 1 BY 1 UNTIL WS-S > 6
+                    IF WS-S NOT = WS-PICKED-SHAPE
+                        IF WS-OPTION(WS-CELL, WS-S) = "Y"
+                            PERFORM REMOVE-OPTION
+                        END-IF
+                    END-IF
+                END-PERFORM
+                MOVE WS-CELL TO WS-SEED-CELL
+                MOVE "N" TO WS-ALL-SEED
+                PERFORM PROPAGATE
+                IF WS-PROP-OK = "Y"
+                    MOVE "Y" TO WS-HAVE-CHOICE
+                END-IF
+            END-IF
+        END-IF
+    END-PERFORM.
+
+RESTORE-TRAIL.
+    PERFORM UNTIL WS-TRAIL-TOP <= WS-TRAIL-MARK
+        MOVE WS-TRAIL-CELL(WS-TRAIL-TOP) TO WS-CELL
+        MOVE WS-TRAIL-SHAPE(WS-TRAIL-TOP) TO WS-S
+        MOVE "Y" TO WS-OPTION(WS-CELL, WS-S)
+        SUBTRACT 1 FROM WS-TRAIL-TOP
+    END-PERFORM.
