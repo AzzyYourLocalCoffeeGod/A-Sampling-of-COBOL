@@ -1,3 +1,5 @@
+**Copilot helped me order the files properly so they appear in order from 1 to 12 and helped me fix typos when I recopied my code from its source because I had to make changes and I missed some thins **
+
 ### Part 1 — Frequency and ranking
 
 - **Part 1:** Parses numeric IDs from each input line, counts their
